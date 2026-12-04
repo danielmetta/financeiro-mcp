@@ -1,0 +1,40 @@
+{
+  "name": "financeiroplus-mcp",
+  "version": "0.1.0",
+  "description": "Servidor MCP (stdio) para o Claude Code ler e alterar os dados do Financeiro Plus com um token de integração",
+  "type": "module",
+  "bin": {
+    "financeiroplus-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielmetta/financeiro-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "claude",
+    "financeiro-plus"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^4.0.0"
+  }
+}
