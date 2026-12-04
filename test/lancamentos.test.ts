@@ -92,3 +92,54 @@ it.each([{ vencimentoDe: '2026-12-01' }, { vencimentoAte: '2026-12-31' }])(
     expect(await conferirRecusa(client, 'lancamento_listar', args)).toContain('juntos');
   },
 );
+
+const transferencia = {
+  dataTransferencia: '2026-12-05',
+  valor: 200,
+  lancamentoStatusIdOrigem: 2,
+  lancamentoStatusIdDestino: 2,
+  contaBancariaIdOrigem: 1,
+  contaBancariaIdDestino: 2,
+  planoContaIdOrigem: 5,
+  planoContaIdDestino: 6,
+};
+const extrato = { contaBancariaId: 3, vencimentoDe: '2026-12-01', vencimentoAte: '2026-12-31' };
+
+it.each([
+  { tool: 'transferencia_criar', args: transferencia, method: 'POST', path: '/lancamento/transferencia', body: transferencia },
+  {
+    tool: 'transferencia_criar',
+    args: { ...transferencia, descricao: 'Reserva' },
+    method: 'POST',
+    path: '/lancamento/transferencia',
+    body: { ...transferencia, descricao: 'Reserva' },
+  },
+  { tool: 'extrato', args: extrato, method: 'POST', path: '/lancamento/extrato', body: extrato },
+  { tool: 'extrato', args: {}, method: 'POST', path: '/lancamento/extrato', body: {} },
+].map((c) => [c.tool, c] as const))('%s chama a rota esperada', (_t, c) => conferirCaso(client, c));
+
+it.each([
+  ...[
+    'dataTransferencia',
+    'valor',
+    'lancamentoStatusIdOrigem',
+    'lancamentoStatusIdDestino',
+    'contaBancariaIdOrigem',
+    'contaBancariaIdDestino',
+    'planoContaIdOrigem',
+    'planoContaIdDestino',
+  ].map((campo) => ['transferencia_criar', sem(transferencia, campo)] as [string, Record<string, unknown>]),
+  ['transferencia_criar', { ...transferencia, valor: 0 }],
+  ['transferencia_criar', { ...transferencia, valor: -1 }],
+  ['transferencia_criar', { ...transferencia, descricao: 'x'.repeat(151) }],
+  ['extrato', { contaBancariaId: 0 }],
+] as Array<[string, Record<string, unknown>]>)('%s recusa %j sem chamar a API', async (tool, args) => {
+  expect(await conferirRecusa(client, tool, args)).toContain('Input validation error');
+});
+
+it.each([{ vencimentoDe: '2026-12-01' }, { vencimentoAte: '2026-12-31' }])(
+  'extrato com uma só data (%j) devolve isError sem chamar a API',
+  async (args) => {
+    expect(await conferirRecusa(client, 'extrato', args)).toContain('juntos');
+  },
+);

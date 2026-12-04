@@ -92,4 +92,32 @@ export const lancamentos: Tool[] = [
     anotacoes: EXCLUSAO,
     executar: (api, a) => api('DELETE', `/lancamento/${a.lancamentoId}`),
   },
+  {
+    nome: 'transferencia_criar',
+    descricao:
+      'Transfere entre duas contas bancárias diferentes: cria a saída na origem e a entrada no destino. Contas e planos de origem e destino são obrigatórios. IDs de status: `listagem` action=lancamentostatus.',
+    shape: {
+      dataTransferencia: data,
+      valor,
+      lancamentoStatusIdOrigem: id,
+      lancamentoStatusIdDestino: id,
+      contaBancariaIdOrigem: id,
+      contaBancariaIdDestino: id,
+      planoContaIdOrigem: id,
+      planoContaIdDestino: id,
+      descricao: z.string().max(150).optional(),
+    },
+    anotacoes: ESCRITA,
+    executar: (api, a) => api('POST', '/lancamento/transferencia', { body: a }),
+  },
+  {
+    nome: 'extrato',
+    descricao: `Extrato com saldo inicial, saldo final e lançamentos, de uma conta (\`contaBancariaId\`) ou de todas. ${PERIODO}`,
+    shape: { contaBancariaId: id.optional(), vencimentoDe: data.optional(), vencimentoAte: data.optional() },
+    anotacoes: LEITURA,
+    executar: async (api, a) => {
+      datasJuntas(a);
+      return api('POST', '/lancamento/extrato', { body: a });
+    },
+  },
 ];
