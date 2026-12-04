@@ -11,6 +11,7 @@ describe('requisição', () => {
   });
 
   it('monta a URL, manda os três headers e o corpo em JSON', async () => {
+    const t = vi.spyOn(AbortSignal, 'timeout');
     const spy = mockFetch({ body: { ok: 1 } });
     expect(await createApi(TOKEN)('POST', '/lancamento/pesquisar', { body: { a: 1 } })).toEqual({ ok: 1 });
     const [url, init] = spy.mock.calls[0] as [string, RequestInit];
@@ -19,6 +20,7 @@ describe('requisição', () => {
     expect(init.headers).toEqual({ 'x-api-key': API_KEY, 'x-integration-key': TOKEN, 'Content-Type': 'application/json' });
     expect(init.body).toBe('{"a":1}');
     expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(t).toHaveBeenCalledWith(30_000);
   });
 
   it('põe a query na URL e não manda corpo sem body', async () => {
