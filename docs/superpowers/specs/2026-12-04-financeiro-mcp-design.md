@@ -1,6 +1,6 @@
 # FinanceiroMCP — design (rev. 2)
 
-Data: 2026-12-04 · Repositório: https://github.com/danielmetta/financeiro-mcp · Pacote npm: `financeiroplus-mcp` (nome livre em 2026-12-04)
+Data: 2026-12-04 · Status: **aprovada** (3 revisões; aval do usuário "depois da revisão pode aprovar") · Repositório: https://github.com/danielmetta/financeiro-mcp · Pacote npm: `financeiroplus-mcp` (nome livre em 2026-12-04)
 
 ## Objetivo
 
@@ -385,7 +385,7 @@ O MCP `api-financeiro` está registrado no escopo de projeto em `D:\Financeiro\.
 
 ## Riscos e pendências
 
-- **Bug da API em `CartaoCreditoLancamentoService.update`** (fora do escopo do MCP): o vencimento é recalculado com `calcularDataVencimentoFatura(dataParaCalculo, diaFechamento, diaVencimento)`, sem o `parcelaOffset`. Como o `insert` grava `DataVinculoFatura = dataCompra` em todas as parcelas, editar a parcela ≥ 2 (mudando ou não a data) calcula o vencimento da 1ª e pode remanejar a parcela para a fatura da 1ª. Correção na API: passar `ParcelaAtual - 1` como offset; reproduzir em HML antes. Até lá, o MCP só edita a parcela 1.
+- **Bug da API em `CartaoCreditoLancamentoService.update`** (fora do escopo do MCP): o vencimento é recalculado com `calcularDataVencimentoFatura(dataParaCalculo, diaFechamento, diaVencimento)`, sem o `parcelaOffset`. Como o `insert` grava `DataVinculoFatura = dataCompra` em todas as parcelas, editar a parcela ≥ 2 (mudando ou não a data) calcula o vencimento da 1ª e pode remanejar a parcela para a fatura da 1ª. Correção na API: passar `ParcelaAtual - 1` como offset; reproduzir em HML antes. O mesmo cálculo também atinge a parcela 1 já movida por `vincularFatura` quando `diaVencimento ≤ diaFechamento` (caso que a proteção do MCP não cobre); reproduzir os dois juntos. Até lá, o MCP só edita a parcela 1.
 - **Token de escrita sem expiração na configuração local:** risco aceito na spec da API. O README orienta a escolher validade e a revogar se vazar.
 - **Mudança de contrato na API**, como renomear um campo: as tools quebram com 400. Não há versionamento de API, então isso vira manutenção do MCP. Os testes por tabela e a seção "Campos por tool" documentam o contrato esperado.
 - **Limites de taxa:** o token usa o `rateLimitByUser` do dono, e um agente em loop pode bloquear temporariamente o próprio usuário no Web. O MCP só repassa a mensagem do 429; isso fica documentado no README.
