@@ -273,22 +273,21 @@ describe('requisição', () => {
 Run: `npx vitest run test/api.test.ts`
 Expected: FAIL — `Failed to load url ../src/api.js` (o arquivo não existe).
 
-- [ ] **Step 4: Obter a `x-api-key` de produção** (não escreva o valor neste plano, em commit de documentação nem no chat além do necessário)
+- [ ] **Step 4: Puxar as variáveis de produção e conferir a chave sem imprimi-la**
 
-O `.env` do FinanceiroWeb aponta para HML e **não serve**. Puxe as variáveis de produção da Vercel para um arquivo temporário fora de qualquer repositório, leia e apague:
+O `.env` do FinanceiroWeb aponta para HML e **não serve**. Puxe as variáveis de produção da Vercel para um arquivo temporário fora de qualquer repositório. **Nenhuma chave é impressa**: as duas são comparadas por `sha256sum`.
 
 ```bash
 cd D:/Financeiro/FinanceiroWeb
 vercel env pull "$TEMP/fw-prod.env" --environment=production --yes
-grep -E '^VITE_API_(KEY|URL)=' "$TEMP/fw-prod.env"
-rm -f "$TEMP/fw-prod.env"
-grep -E '^VITE_API_KEY=' .env
+grep -E '^VITE_API_URL=' "$TEMP/fw-prod.env"
+echo "prod=$(grep -E '^VITE_API_KEY=' "$TEMP/fw-prod.env" | head -1 | cut -d= -f2- | tr -d '"\r' | sha256sum | cut -c1-12) hml=$(grep -E '^VITE_API_KEY=' .env | head -1 | cut -d= -f2- | tr -d '"\r' | sha256sum | cut -c1-12)"
 cd D:/Financeiro/FinanceiroMCP
 ```
 
-Expected: `VITE_API_URL` aponta para `https://gateway.financeiroplus.com.br/financeiro` (com ou sem barra final) e `VITE_API_KEY` de produção é **diferente** da do `.env` local (HML). Se o `vercel` pedir login ou o projeto não estiver ligado, pare e peça ao usuário. Se a URL não for a de produção ou as chaves forem iguais, pare e avise.
+Expected: `VITE_API_URL` aponta para `https://gateway.financeiroplus.com.br/financeiro` (com ou sem barra final; a URL não é segredo) e os dois hashes são **diferentes**. O hash `e3b0c44298fc` é o de uma chave vazia. Se o `vercel` pedir login ou o projeto não estiver ligado, pare e peça ao usuário. Se a URL não for a de produção, se os hashes forem iguais ou se aparecer `e3b0c44298fc`, rode `rm -f "$TEMP/fw-prod.env"`, pare e avise. Não apague o arquivo agora: o Step 6 lê a chave dele.
 
-- [ ] **Step 5: Implementação mínima** (`src/api.ts`), trocando `COLE_AQUI_A_VITE_API_KEY_DE_PRODUCAO` pelo valor do Step 4 (sem aspas extras)
+- [ ] **Step 5: Implementação mínima** (`src/api.ts`, com o placeholder `COLE_AQUI_A_VITE_API_KEY_DE_PRODUCAO`, que o Step 6 substitui)
 
 ```ts
 export const BASE_URL = 'https://gateway.financeiroplus.com.br/financeiro';
@@ -324,12 +323,25 @@ export function createApi(token: string): Api {
 }
 ```
 
-- [ ] **Step 6: Rodar e ver passar**
+- [ ] **Step 6: Gravar a chave em `src/api.ts` direto do arquivo temporário e apagá-lo** (a chave não passa pelo chat)
+
+```bash
+KEY=$(grep -E '^VITE_API_KEY=' "$TEMP/fw-prod.env" | head -1 | cut -d= -f2- | tr -d '"\r')
+[ -n "$KEY" ] && sed -i "s|COLE_AQUI_A_VITE_API_KEY_DE_PRODUCAO|$KEY|" src/api.ts
+unset KEY
+rm -f "$TEMP/fw-prod.env"
+grep -q COLE_AQUI src/api.ts && echo FALTA_CHAVE || echo CHAVE_OK
+ls "$TEMP/fw-prod.env" 2>/dev/null || echo TEMP_APAGADO
+```
+
+Expected: `CHAVE_OK` e `TEMP_APAGADO`. Não exiba `src/api.ts` no chat.
+
+- [ ] **Step 7: Rodar e ver passar**
 
 Run: `npx vitest run test/api.test.ts`
-Expected: PASS (4 testes). Se o primeiro falhar em `API_KEY`, o placeholder não foi trocado.
+Expected: PASS (4 testes). Se o primeiro falhar em `API_KEY`, a chave não foi gravada.
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
 git add src/api.ts test/fetch.ts test/api.test.ts
@@ -587,7 +599,7 @@ export const ESCRITA: ToolAnnotations = { readOnlyHint: false, destructiveHint: 
 export const EXCLUSAO: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 
 export const id = z.number().int().min(1);
-export const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use o formato AAAA-MM-DD');
+export const data = z.iso.date(); // AAAA-MM-DD e data existente (recusa 2026-13-45)
 export const pagina = {
   paginaAtual: z.number().int().min(1).optional(),
   itensPorPagina: z.number().int().min(1).max(200).optional(),
@@ -735,6 +747,7 @@ const recusas: Array<[string, Record<string, unknown>]> = [
   ['lancamento_criar', { ...criar, quantidadeParcelas: 0 }],
   ['lancamento_criar', { ...criar, observacao: 'x'.repeat(501) }],
   ['lancamento_criar', { ...criar, dataVencimento: '10/12/2026' }],
+  ['lancamento_criar', { ...criar, dataVencimento: '2026-13-45' }],
   ['lancamento_atualizar', sem(atualizar, 'lancamentoId')],
   ['lancamento_atualizar', sem(atualizar, 'lancamentoTipoId')],
   ['lancamento_atualizar', sem(atualizar, 'lancamentoStatusId')],
@@ -878,7 +891,7 @@ import { lancamentos } from './tools/lancamentos.js';
 - [ ] **Step 5: Rodar e ver passar**
 
 Run: `npx vitest run test/lancamentos.test.ts && npx tsc --noEmit`
-Expected: PASS (41 testes) e `tsc` sem erros.
+Expected: PASS (42 testes) e `tsc` sem erros.
 
 - [ ] **Step 6: Commit**
 
@@ -990,7 +1003,7 @@ Expected: FAIL — `Tool transferencia_criar not found` / `Tool extrato not foun
 - [ ] **Step 4: Rodar e ver passar**
 
 Run: `npx vitest run test/lancamentos.test.ts && npx tsc --noEmit`
-Expected: PASS (59 testes) e `tsc` sem erros.
+Expected: PASS (60 testes) e `tsc` sem erros.
 
 - [ ] **Step 5: Commit**
 
@@ -1085,6 +1098,7 @@ const recusas: Array<[string, Record<string, unknown>]> = [
   ['cartao_compra_criar', { ...compra, dataCompra: '2026-12' }],
   ['cartao_compra_atualizar', sem(edicao, 'cartaoCreditoLancamentoId')],
   ['cartao_compra_atualizar', sem(edicao, 'dataCompra')],
+  ['cartao_compra_vincular_fatura', { direcao: 'proxima' }],
   ['cartao_compra_vincular_fatura', { cartaoCreditoLancamentoId: 5, direcao: 'lado' }],
   ['cartao_compra_vincular_fatura', { cartaoCreditoLancamentoId: 5, direcao: 'proxima', escopo: 'todas' }],
   ['cartao_compra_excluir', { cartaoCreditoLancamentoId: 0 }],
@@ -1222,7 +1236,7 @@ import { cartao } from './tools/cartao.js';
 - [ ] **Step 5: Rodar e ver passar**
 
 Run: `npx vitest run test/cartao.test.ts && npx tsc --noEmit`
-Expected: PASS (28 testes) e `tsc` sem erros.
+Expected: PASS (29 testes) e `tsc` sem erros.
 
 - [ ] **Step 6: Commit**
 
@@ -1875,7 +1889,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - [ ] **Step 1: Suíte inteira**
 
 Run: `npm test`
-Expected: o `pretest` compila sem erros e o Vitest mostra 8 arquivos e 203 testes passando (api 20, listagem 9, lançamentos 59, cartão 28, cadastros 66, servidor 14, processo 6, console.log 1), 0 falhas, 0 pulados.
+Expected: o `pretest` compila sem erros e o Vitest mostra 8 arquivos e 205 testes passando (api 20, listagem 9, lançamentos 60, cartão 29, cadastros 66, servidor 14, processo 6, console.log 1), 0 falhas, 0 pulados.
 
 - [ ] **Step 2: Procurar sobras proibidas**
 
@@ -1897,7 +1911,7 @@ Expected: stderr com "Defina FINANCEIRO_TOKEN…" e `saida=1` (sem token no ambi
 - [ ] **Step 6: Estado do git**
 
 Run: `git status --short && git log --oneline ff5141a..HEAD`
-Expected: árvore limpa (fora `.omc/`, ignorado) e os commits das Tasks 1–12. **Não faça push.**
+Expected: árvore limpa (fora `.omc/`, ignorado) e, além dos commits do plano (`docs: plano de implementação do FinanceiroMCP` e `docs: plano do FinanceiroMCP com ajustes da revisão`), os commits das Tasks 1–12. **Não faça push.**
 
 ---
 
@@ -1906,6 +1920,8 @@ Expected: árvore limpa (fora `.omc/`, ignorado) e os commits das Tasks 1–12. 
 > Nada desta chunk roda sem um "pode" explícito do usuário **para aquela task**. Aval dado por outro agente não vale. Em cada task, o primeiro passo é **PARAR e pedir autorização**.
 >
 > O token real nunca entra em arquivo do repositório, em commit, em plano ou em mensagem de chat: o próprio usuário digita o `claude mcp add` no terminal dele.
+>
+> **Quem chama as tools:** as tools do `financeiro` só existem numa **sessão nova** do Claude Code aberta pelo usuário depois do registro. O agente executor deste plano **não** consegue chamá-las da sessão dele. Nas Tasks 14, 15 e 17, o agente passa ao usuário a lista exata de chamadas (tool + argumentos). O usuário roda essas chamadas na sessão nova e cola os resultados de volta, e o agente confere os resultados contra o "Expected".
 
 ### Task 14: Verificação em produção com token Somente leitura
 
@@ -1926,10 +1942,10 @@ claude mcp add financeiro -e FINANCEIRO_TOKEN=fin_... -- node D:/Financeiro/Fina
 
 Depois ele abre uma **sessão nova** do Claude Code (as tools só carregam no início da sessão) e confere com `/mcp` que `financeiro` está conectado com 38 tools.
 
-- [ ] **Step 4: Leituras reais** (na sessão nova): `listagem` com `action: lancamentotipo`; `lancamento_listar` sem datas; `extrato` sem datas; `plano_conta_listar`.
+- [ ] **Step 4: Leituras reais**: o usuário roda na sessão nova e cola os resultados aqui. As chamadas são `listagem` com `{ "action": "lancamentotipo" }`, `lancamento_listar` com `{}`, `extrato` com `{}` e `plano_conta_listar` com `{}`.
 Expected: JSON com dados reais do usuário em todas. `lancamento_listar` traz `TotalRegistros`/`TotalPaginas`/`Registros`.
 
-- [ ] **Step 5: Escrita com token de leitura**: `centro_custo_criar` com `{ "pessoaTipoId": 1, "nome": "Teste MCP" }`.
+- [ ] **Step 5: Escrita com token de leitura**: o usuário roda na sessão nova e cola o resultado. A chamada é `centro_custo_criar` com `{ "pessoaTipoId": 1, "nome": "Teste MCP" }`.
 Expected: `isError` com "Este token é somente leitura. Gere um token de Leitura e escrita para alterar dados." e nada criado.
 
 - [ ] **Step 6: Registrar o resultado** na memória do projeto (`D:\Financeiro` → `financeiro-mcp-decisoes.md`): data, o que passou, o que falhou.
@@ -1942,7 +1958,7 @@ Expected: `isError` com "Este token é somente leitura. Gere um token de Leitura
 
 - [ ] **Step 2: O usuário troca o token** (no terminal dele): `claude mcp remove financeiro` e o `claude mcp add` da Task 14 com o token de Leitura e escrita; sessão nova.
 
-- [ ] **Step 3: Ciclo do lançamento de teste**:
+- [ ] **Step 3: Ciclo do lançamento de teste**: o usuário roda as chamadas abaixo na sessão nova, uma de cada vez, e cola cada resultado aqui. O agente confere o resultado e informa os IDs para a chamada seguinte.
   1. `listagem` (`lancamentotipo`, `lancamentostatus`, `contabancaria`) e `plano_conta_listar` para escolher IDs;
   2. `lancamento_criar` com descrição "Teste MCP — apagar", valor 1, vencimento hoje, status Não Pago;
   3. `lancamento_listar` com o mês corrente: o lançamento aparece;
@@ -1989,7 +2005,7 @@ Expected: `main` publicada no GitHub.
 
 **Files:** nenhum
 
-- [ ] **Step 1: PARAR e pedir autorização** para publicar `financeiroplus-mcp@0.1.0` no npm público com a conta do usuário.
+- [ ] **Step 1: PARAR e pedir autorização** para publicar `financeiroplus-mcp@0.1.0` no npm público com a conta do usuário. Antes, confira que a licença já foi decidida na Task 16 (`grep '"license"' package.json` mostra a licença, e há um arquivo `LICENSE`). Se não foi, decida agora com o usuário e faça o Step 2 da Task 16 (commit incluso) antes de seguir.
 
 - [ ] **Step 2: Pré-checagens**
 
@@ -2008,8 +2024,8 @@ claude mcp remove financeiro
 claude mcp add financeiro -e FINANCEIRO_TOKEN=fin_... -- cmd /c npx -y financeiroplus-mcp
 ```
 
-Sessão nova; repetir o Step 4 da Task 14 (as quatro leituras).
-Expected: mesmos resultados.
+Depois ele abre uma sessão nova do Claude Code, roda as quatro leituras do Step 4 da Task 14 e cola os resultados aqui.
+Expected: mesmos resultados da Task 14.
 
 ### Task 18: Remover o MCP antigo `api-financeiro`
 
