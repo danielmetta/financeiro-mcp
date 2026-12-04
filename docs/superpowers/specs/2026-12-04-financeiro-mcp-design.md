@@ -86,6 +86,10 @@ src/
   - `lancamento_atualizar`: "Exige `lancamentoId`, `lancamentoTipoId`, `lancamentoStatusId` e `dataVencimento` (o `updateSchema` da API pede o tipo, embora não o grave). Campo omitido mantém o valor. Em lançamento de fatura de cartão, a API só altera conta, status, plano e data, e a data tem de ficar no mesmo mês."
   - `_atualizar` dos cadastros: "Exige o ID, todos os campos obrigatórios do cadastro e `ativo`." No `plano_conta_atualizar` são só `nome` e `ativo`: o pai não muda.
   - `lancamento_listar` e `extrato`: "Período de até 120 dias. Informe as duas datas ou nenhuma (sem datas: mês corrente)."
+  - `lancamento_criar`: "`valor` é o de **cada parcela**: com `quantidadeParcelas` > 1, a API grava o mesmo valor em todas."
+  - `lancamento_excluir`: "Para lançamentos de fatura de cartão, use `cartao_compra_excluir`." O `DELETE /lancamento` não trata fatura: a FK `CartaoCreditoLancamento → Lancamento` é `NO ACTION`, então excluir uma fatura com compras dá **500** "Erro interno".
+  - `cartao_compra_criar`: "`valor` é o **total** da compra; a API divide por `quantidadeParcelas`."
+  - `cartao_compra_atualizar`: "Altera só esta parcela; `valor` é o da parcela. Só edita a parcela 1 de compras parceladas." O handler faz antes `GET /cartaoCreditoLancamento/{id}` e, se `ParcelaAtual > 1`, devolve `isError` "Esta é a parcela N de uma compra parcelada; por segurança o MCP só edita a parcela 1 (ou edite pelo Web)" sem chamar o `PUT` (ver "Riscos e pendências"). Se o `GET` vier vazio, vale "Registro não encontrado".
   - `cartao_compra_excluir`: explica o `escopo` (`unica`: só esta parcela; `seguintes`: esta e as próximas da compra; `todas`: a compra inteira).
 - **Anotações explícitas em toda tool.** O padrão do SDK é `destructiveHint: true` (e `openWorldHint: true`), então nada fica implícito:
   - leitura: `{ readOnlyHint: true, openWorldHint: false }`;
@@ -97,7 +101,7 @@ src/
 
 - `@modelcontextprotocol/sdk@^1.32` (linha 1.x; 1.32.2 em 2026-12-04, peer `zod ^3.25 || ^4.0`) e `zod@^4`, importado de `'zod'`. A v2 (`@modelcontextprotocol/server`) fica para depois.
 - Imports: `@modelcontextprotocol/sdk/server/mcp.js` (`McpServer`), `@modelcontextprotocol/sdk/server/stdio.js` (`StdioServerTransport`) e, nos testes, `@modelcontextprotocol/sdk/client/index.js` (`Client`) e `@modelcontextprotocol/sdk/inMemory.js` (`InMemoryTransport`).
-- Dev: `typescript`, `@types/node` e `vitest@^4` (Node ≥ 20).
+- Dev: `typescript`, `@types/node` e `vitest@^4`. Para desenvolver, Node ≥ 20.19: o Vitest 4 puxa o Vite (`^6 || ^7 || ^8`; hoje instala o 8), que exige `^20.19.0 || >=22.12.0`. O `engines` do pacote publicado segue `>=20`.
 - `tsconfig`: `module` e `moduleResolution` `NodeNext`, `target` ES2022, `outDir` `dist`, `strict`.
 - Node `>=20`.
 
@@ -180,7 +184,7 @@ Tirado dos schemas Zod e dos `request.body`/`params`/`query` dos services em `or
 | `lancamentoTipoId`, `lancamentoStatusId` | id | sim |
 | `contaBancariaId`, `planoContaId` | id | sim\* |
 | `descricao` | string 1–150 | sim\* |
-| `valor` | number > 0 | sim\* |
+| `valor` | number > 0, valor de **cada parcela** | sim\* |
 | `dataVencimento` | data | sim |
 | `centroCustoId`, `receitaId` | id | não |
 | `parcelaId` | id | não (a API exige se `quantidadeParcelas` > 1) |
@@ -241,7 +245,7 @@ Tirado dos schemas Zod e dos `request.body`/`params`/`query` dos services em `or
 |---|---|---|
 | `cartaoCreditoId` | id | sim |
 | `descricao` | string 3–150 | sim |
-| `valor` | number | sim |
+| `valor` | number, **total** da compra (a API divide pelas parcelas) | sim |
 | `dataCompra` | data | sim |
 | `quantidadeParcelas` | inteiro ≥ 1 | sim |
 
@@ -249,9 +253,9 @@ Tirado dos schemas Zod e dos `request.body`/`params`/`query` dos services em `or
 
 | Campo | Tipo | Obrig. |
 |---|---|---|
-| `cartaoCreditoLancamentoId` | id | sim |
+| `cartaoCreditoLancamentoId` | id (só parcela 1; ver descrição) | sim |
 | `descricao` | string 3–150 | sim |
-| `valor` | number | sim |
+| `valor` | number, valor **desta parcela** | sim |
 | `dataCompra` | data | sim |
 
 **`cartao_compra_vincular_fatura`**
@@ -290,13 +294,13 @@ Tirado dos schemas Zod e dos `request.body`/`params`/`query` dos services em `or
 | `nome` | string ≥ 3 | sim |
 | `ativo` | boolean | sim |
 
-**`centro_custo_listar`** e **`receita_listar`**: `nome` string, `email` string, `pessoaTipoId` inteiro 1–2, `ativo` boolean, pág.; todos opcionais.
+**`centro_custo_listar`** e **`receita_listar`**: `nome` string, `email` string, `pessoaTipoId` inteiro 1–2 (1 = Pessoa Física, 2 = Pessoa Jurídica), `ativo` boolean, pág.; todos opcionais.
 
 **`centro_custo_criar`** e **`receita_criar`** (mesmo schema)
 
 | Campo | Tipo | Obrig. |
 |---|---|---|
-| `pessoaTipoId` | inteiro 1–2 (1 = CPF, 2 = CNPJ) | sim |
+| `pessoaTipoId` | inteiro 1–2 (1 = Pessoa Física, 2 = Pessoa Jurídica) | sim |
 | `nome` | string ≥ 3 | sim |
 | `documento` | string (a API valida CPF/CNPJ pelo tipo) | não |
 | `email` | e-mail ou `''` | não |
@@ -337,10 +341,11 @@ Vitest roda ESM e TypeScript sem configuração extra. O `fetch` é simulado com
    - `lancamento_criar` recusa entrada sem `contaBancariaId`, sem `planoContaId`, sem `descricao` ou com `valor` ≤ 0;
    - `transferencia_criar` recusa entrada sem qualquer uma das contas ou dos planos de origem e destino, ou com `valor` ≤ 0;
    - `lancamento_atualizar` recusa `contaBancariaId: null` e `planoContaId: null`;
-   - `lancamento_listar` e `extrato` com uma só data devolvem `isError` sem chamar `fetch`.
+   - `lancamento_listar` e `extrato` com uma só data devolvem `isError` sem chamar `fetch`;
+   - `cartao_compra_atualizar` com o `GET` devolvendo `ParcelaAtual: 2` devolve `isError` e não chama o `PUT`; com `ParcelaAtual: 1`, chama.
 4. **Servidor:** `createServer('fin_' + '0'.repeat(64))` ligado a um `Client` por `InMemoryTransport.createLinkedPair()`. O `listTools` devolve as 38 tools, e as anotações de cada uma batem com o valor exato esperado (tabela nome → anotações).
-5. **Processo:** depois do build, `spawn(process.execPath, ['dist/index.js'])` sem `FINANCEIRO_TOKEN` (e outro com token mal formado) sai com código 1, stdout vazio e a mensagem no stderr.
-6. **Sem `console.log`:** um teste (ou o lint) falha se `src/` tiver `console.log`.
+5. **Processo:** com o build feito pelo `pretest`, `spawn(process.execPath, ['dist/index.js'])` sem `FINANCEIRO_TOKEN` (e outro com token mal formado) sai com código 1, stdout vazio e a mensagem no stderr.
+6. **Sem `console.log`:** um teste lê todos os `src/**/*.ts` e falha se achar `console.log`. Não há lint.
 
 ## Pacote e publicação
 
@@ -348,7 +353,7 @@ Vitest roda ESM e TypeScript sem configuração extra. O `fetch` é simulado com
   - `name: financeiroplus-mcp`, `version: 0.1.0`, `type: module`;
   - `bin: { "financeiroplus-mcp": "dist/index.js" }`;
   - `files: ["dist", "README.md"]`, `engines.node: ">=20"`;
-  - scripts `build` (`tsc`), `test` (`vitest run`) e `prepublishOnly` (`npm run build && npm test`).
+  - scripts `build` (`tsc`), `pretest` (`npm run build`, porque o teste de processo usa `dist/index.js`), `test` (`vitest run`) e `prepublishOnly` (`npm run build && npm test`).
 - README em português, com cinco partes:
   1. o que o MCP faz;
   2. como gerar o token;
@@ -378,8 +383,9 @@ O usuário usa Windows; os comandos abaixo estão na forma do Windows.
 
 O MCP `api-financeiro` está registrado no escopo de projeto em `D:\Financeiro\.mcp.json` (`python D:/Financeiro/api-financeiro/server.py`). O `server.py` faz login com e-mail e senha escritos no código, sobre `http://`. Com o novo funcionando e confirmação do usuário, remover a entrada `api-financeiro` desse arquivo (ou `claude mcp remove api-financeiro -s project` em `D:\Financeiro`). Recomendação ao usuário: trocar essa senha.
 
-## Riscos
+## Riscos e pendências
 
+- **Bug da API em `CartaoCreditoLancamentoService.update`** (fora do escopo do MCP): o vencimento é recalculado com `calcularDataVencimentoFatura(dataParaCalculo, diaFechamento, diaVencimento)`, sem o `parcelaOffset`. Como o `insert` grava `DataVinculoFatura = dataCompra` em todas as parcelas, editar a parcela ≥ 2 (mudando ou não a data) calcula o vencimento da 1ª e pode remanejar a parcela para a fatura da 1ª. Correção na API: passar `ParcelaAtual - 1` como offset; reproduzir em HML antes. Até lá, o MCP só edita a parcela 1.
 - **Token de escrita sem expiração na configuração local:** risco aceito na spec da API. O README orienta a escolher validade e a revogar se vazar.
 - **Mudança de contrato na API**, como renomear um campo: as tools quebram com 400. Não há versionamento de API, então isso vira manutenção do MCP. Os testes por tabela e a seção "Campos por tool" documentam o contrato esperado.
 - **Limites de taxa:** o token usa o `rateLimitByUser` do dono, e um agente em loop pode bloquear temporariamente o próprio usuário no Web. O MCP só repassa a mensagem do 429; isso fica documentado no README.
