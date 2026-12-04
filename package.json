@@ -1,6 +1,7 @@
 {
   "name": "financeiroplus-mcp",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Servidor MCP (stdio) para o Claude Code ler e alterar os dados do Financeiro Plus com um token de integração",
   "type": "module",
   "bin": {
