@@ -19,7 +19,7 @@ A autenticação usa o **token de integração** que o usuário gera na tela "To
 
 ## Fora do escopo
 
-HML ou troca de ambiente, resolução de nomes, resumos calculados no MCP, mais de uma conta por instalação, e as rotas que o token não alcança: dividir, envio a amigo, NF-e, WhatsApp, reconhecimento de comprovante, dashboard, configuração, usuário, alertas, suporte e a escrita do cadastro de cartão. Essas rotas não têm `allowIntegrationKey`, e o `ensure` da API responde **403** `{ erro: 'Rota disponível apenas para usuários autenticados' }` a um `x-integration-key` (o gateway não tem authorizer, só a `api_key`).
+HML ou troca de ambiente, resolução de nomes, resumos calculados no MCP, mais de uma conta por instalação, e as rotas que o token não alcança: dividir, envio a amigo, NF-e, WhatsApp, reconhecimento de comprovante, dashboard, configuração, usuário, alertas, suporte e a escrita do cadastro de cartão. Essas rotas não têm `allowIntegrationKey`, e o gateway não repassa o `x-integration-key` para elas, então a API recebe a chamada sem credencial e responde **401** (visto no smoke de HML: `GET /configuracao`, `PUT /usuario`, `POST /lancamento/dividir`). O 403 "Rota disponível apenas para usuários autenticados" só aparece chamando o backend direto, sem passar pelo gateway.
 
 Também ficam de fora, de propósito:
 
