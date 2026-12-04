@@ -19,6 +19,8 @@ const recursos = [
     listar: { codigo: '1.2', nome: 'Mor', ativo: true },
     criar: { nome: 'Moradia', planoContaPaiId: 1 },
     atualizar: { nome: 'Moradia', ativo: true },
+    obrigCriar: ['nome'],
+    obrigAtualizar: ['nome', 'ativo'],
   },
   {
     prefixo: 'centro_custo',
@@ -27,6 +29,8 @@ const recursos = [
     listar: { nome: 'Jo', email: 'jo@x.com', pessoaTipoId: 1, ativo: false },
     criar: pessoa,
     atualizar: { ...pessoa, documento: null, email: null, telefone: null, descricao: null, ativo: false },
+    obrigCriar: ['nome', 'pessoaTipoId'],
+    obrigAtualizar: ['nome', 'pessoaTipoId', 'ativo'],
   },
   {
     prefixo: 'receita',
@@ -35,6 +39,8 @@ const recursos = [
     listar: { nome: 'Sal', pessoaTipoId: 2 },
     criar: { pessoaTipoId: 2, nome: 'Empresa X', email: 'fin@x.com.br' },
     atualizar: { pessoaTipoId: 2, nome: 'Empresa X', ativo: true },
+    obrigCriar: ['nome', 'pessoaTipoId'],
+    obrigAtualizar: ['nome', 'pessoaTipoId', 'ativo'],
   },
   {
     prefixo: 'conta_bancaria',
@@ -43,6 +49,8 @@ const recursos = [
     listar: { nome: 'Nu', agencia: '0001', ativo: true },
     criar: conta,
     atualizar: { ...conta, descricao: null, ativo: true },
+    obrigCriar: ['nome', 'agencia', 'conta'],
+    obrigAtualizar: ['nome', 'agencia', 'conta', 'ativo'],
   },
 ];
 
@@ -89,6 +97,11 @@ const recusas: Array<[string, Record<string, unknown>]> = [
     [`${r.prefixo}_atualizar`, sem({ [r.campoId]: 7, ...r.atualizar }, 'ativo')],
     [`${r.prefixo}_atualizar`, sem({ [r.campoId]: 7, ...r.atualizar }, 'nome')],
     [`${r.prefixo}_listar`, { itensPorPagina: 0 }],
+    ...r.obrigCriar.map((c): [string, Record<string, unknown>] => [`${r.prefixo}_criar`, sem(r.criar, c)]),
+    ...r.obrigAtualizar.map((c): [string, Record<string, unknown>] => [
+      `${r.prefixo}_atualizar`,
+      sem({ [r.campoId]: 7, ...r.atualizar }, c),
+    ]),
   ]),
   ['plano_conta_criar', { nome: 'ab' }],
   ['plano_conta_criar', { nome: 'Moradia', planoContaPaiId: 0 }],

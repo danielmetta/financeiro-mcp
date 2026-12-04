@@ -63,12 +63,16 @@ const recusas: Array<[string, Record<string, unknown>]> = [
   ['cartao_compra_obter', { cartaoCreditoLancamentoId: -2 }],
   ['cartao_compra_criar', sem(compra, 'cartaoCreditoId')],
   ['cartao_compra_criar', sem(compra, 'valor')],
+  ['cartao_compra_criar', sem(compra, 'descricao')],
+  ['cartao_compra_criar', sem(compra, 'dataCompra')],
   ['cartao_compra_criar', sem(compra, 'quantidadeParcelas')],
   ['cartao_compra_criar', { ...compra, descricao: 'ab' }],
   ['cartao_compra_criar', { ...compra, quantidadeParcelas: 0 }],
   ['cartao_compra_criar', { ...compra, dataCompra: '2026-12' }],
   ['cartao_compra_atualizar', sem(edicao, 'cartaoCreditoLancamentoId')],
   ['cartao_compra_atualizar', sem(edicao, 'dataCompra')],
+  ['cartao_compra_atualizar', sem(edicao, 'valor')],
+  ['cartao_compra_atualizar', sem(edicao, 'descricao')],
   ['cartao_compra_vincular_fatura', { direcao: 'proxima' }],
   ['cartao_compra_vincular_fatura', { cartaoCreditoLancamentoId: 5, direcao: 'lado' }],
   ['cartao_compra_vincular_fatura', { cartaoCreditoLancamentoId: 5, direcao: 'proxima', escopo: 'todas' }],
@@ -90,6 +94,15 @@ it('cartao_compra_atualizar consulta a parcela e, se for a 1, faz o PUT', async 
   expect(chamada(spy, 1)).toEqual({ method: 'PUT', path: '/cartaoCreditoLancamento', query: {}, body: edicao });
 });
 
+it('cartao_compra_atualizar trata ParcelaAtual nula como parcela 1 e faz o PUT', async () => {
+  const spy = mockFetch({ body: { CartaoCreditoLancamentoId: 5, ParcelaAtual: null } }, { body: { mensagem: 'alterado' } });
+  const r = await client.callTool({ name: 'cartao_compra_atualizar', arguments: edicao });
+  expect(r.isError).toBeFalsy();
+  expect(spy).toHaveBeenCalledTimes(2);
+  expect(chamada(spy, 0).method).toBe('GET');
+  expect(chamada(spy, 1)).toEqual({ method: 'PUT', path: '/cartaoCreditoLancamento', query: {}, body: edicao });
+});
+
 it('cartao_compra_atualizar recusa parcela > 1 sem chamar o PUT', async () => {
   const spy = mockFetch({ body: { CartaoCreditoLancamentoId: 5, ParcelaAtual: 2 } });
   const r = await client.callTool({ name: 'cartao_compra_atualizar', arguments: edicao });
@@ -105,5 +118,6 @@ it('cartao_compra_atualizar com GET vazio devolve Registro não encontrado', asy
   const r = await client.callTool({ name: 'cartao_compra_atualizar', arguments: edicao });
   expect(r.isError).toBe(true);
   expect(texto(r)).toBe('Registro não encontrado');
+  expect(chamada(spy, 0).method).toBe('GET');
   expect(spy).toHaveBeenCalledTimes(1);
 });
